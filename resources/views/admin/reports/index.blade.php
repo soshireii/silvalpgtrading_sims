@@ -113,30 +113,41 @@ $input = 'rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-
         </p>
     </div>
 
-    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-5">
-        <h3 class="text-sm font-semibold text-gray-900 mb-3">4W2H Report Details</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
-            <div><span class="block text-xs font-medium text-gray-500">Who</span><span class="text-gray-800">{{ auth()->user()?->name ?? 'System' }} · record creators shown in line items</span></div>
-            <div><span class="block text-xs font-medium text-gray-500">What</span><span class="text-gray-800">{{ $report['title'] }} · transaction details and categories</span></div>
-            <div><span class="block text-xs font-medium text-gray-500">When</span><span class="text-gray-800">{{ now()->format('M j, Y g:i A') }} · {{ $f['from'] }} to {{ $f['to'] }}</span></div>
-            <div><span class="block text-xs font-medium text-gray-500">Where</span><span class="text-gray-800">Silva LPG Trading, Davao City · Reports module</span></div>
-            <div><span class="block text-xs font-medium text-gray-500">How</span><span class="text-gray-800">{{ $f['type'] === 'payments' ? 'Payment method / payment status' : 'Sales, expense, or report transaction type' }}</span></div>
-            <div><span class="block text-xs font-medium text-gray-500">How Much</span><span class="text-gray-800">Amounts, quantities, counts, and totals</span></div>
-        </div>
+    <div class="overflow-x-auto mb-5">
+        <table class="w-full text-sm border border-gray-200 bg-white shadow-sm">
+            <thead>
+                <tr><th colspan="2" class="text-center">4W2H Report Details</th></tr>
+            </thead>
+            <tbody>
+                <tr><th class="text-xs font-medium text-gray-500">Who</th><td class="text-gray-800">{{ auth()->user()?->name ?? 'System' }} · record creators shown in line items</td></tr>
+                <tr><th class="text-xs font-medium text-gray-500">What</th><td class="text-gray-800">{{ $report['title'] }} · transaction details and categories</td></tr>
+                <tr><th class="text-xs font-medium text-gray-500">When</th><td class="text-gray-800">{{ now()->format('M j, Y g:i A') }} · {{ $f['from'] }} to {{ $f['to'] }}</td></tr>
+                <tr><th class="text-xs font-medium text-gray-500">Where</th><td class="text-gray-800">Silva LPG Trading, Davao City · Reports module</td></tr>
+                <tr><th class="text-xs font-medium text-gray-500">How</th><td class="text-gray-800">{{ $f['type'] === 'payments' ? 'Payment method / payment status' : 'Sales, expense, or report transaction type' }}</td></tr>
+                <tr><th class="text-xs font-medium text-gray-500">How Much</th><td class="text-gray-800">Amounts, quantities, counts, and totals</td></tr>
+            </tbody>
+        </table>
     </div>
 
     {{-- ============ KPI cards ============ --}}
     @if(!empty($report['kpis']))
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        @foreach($report['kpis'] as $kpi)
-        <div class="bg-white rounded-xl border border-gray-200 border-l-4 {{ $accent[$kpi['tone']] ?? $accent['default'] }} shadow-sm p-4">
-            <p class="text-xs text-gray-500">{{ $kpi['label'] }}</p>
-            <p class="text-xl font-semibold text-gray-900 mt-1 break-words">{{ $kpi['value'] }}</p>
-            @if($kpi['sub'])
-            <p class="text-xs text-gray-400 mt-1">{{ $kpi['sub'] }}</p>
-            @endif
-        </div>
-        @endforeach
+    <div class="overflow-x-auto mb-5">
+        <table class="w-full bg-white border border-gray-200 shadow-sm">
+            @foreach(array_chunk($report['kpis'], 4) as $row)
+            <tr>
+                @foreach($row as $kpi)
+                <td class="border border-gray-200 p-3 text-center">
+                    <p class="text-xs text-gray-500">{{ $kpi['label'] }}</p>
+                    <p class="text-xl font-semibold text-gray-900 mt-1 break-words tabular-nums">{{ $kpi['value'] }}</p>
+                    @if($kpi['sub'])
+                    <p class="text-xs text-gray-400 mt-1">{{ $kpi['sub'] }}</p>
+                    @endif
+                </td>
+                @endforeach
+                @for($pad = count($row); $pad < 4; $pad++)<td class="border border-gray-200"></td>@endfor
+            </tr>
+            @endforeach
+        </table>
     </div>
     @endif
 
@@ -193,6 +204,18 @@ $input = 'rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-
         <div class="overflow-x-auto border-t border-gray-100">
             <table class="w-full text-sm">
                 <thead class="bg-gray-50">
+                    <tr>
+                        <th colspan="{{ count($table['columns']) }}" class="py-2.5 px-3 text-center text-sm font-bold text-gray-900 bg-white">
+                            {{ $table['title'] }}
+                        </th>
+                    </tr>
+                    @if($table['note'])
+                    <tr>
+                        <th colspan="{{ count($table['columns']) }}" class="py-2 px-3 text-center text-xs font-normal text-gray-500 bg-white">
+                            {{ $table['note'] }}
+                        </th>
+                    </tr>
+                    @endif
                     <tr class="text-gray-500 border-b border-gray-100">
                         @foreach($table['columns'] as $col)
                         <th class="py-2.5 px-4 font-medium whitespace-nowrap {{ $col['align'] === 'right' ? 'text-right' : 'text-left' }}">{{ $col['label'] }}</th>

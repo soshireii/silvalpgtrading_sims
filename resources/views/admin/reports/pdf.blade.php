@@ -56,20 +56,10 @@
             color: #4b5563;
             padding: 3px 5px;
             vertical-align: top;
+            text-align: center;
             border: 1px solid #e5e7eb;
             white-space: normal;
             overflow-wrap: anywhere;
-        }
-
-        .header-meta td:nth-child(1),
-        .header-meta td:nth-child(3) {
-            width: 18%;
-            background: #f8fafc;
-        }
-
-        .header-meta td:nth-child(2),
-        .header-meta td:nth-child(4) {
-            width: 32%;
         }
 
         .header-meta strong {
@@ -111,13 +101,14 @@
         .framework td {
             border: 1px solid #e5e7eb;
             padding: 5px;
-            vertical-align: top;
+            vertical-align: middle;
+            text-align: center;
             white-space: normal;
             overflow-wrap: anywhere;
         }
 
         .framework td:first-child {
-            width: 19%;
+            width: 50%;
             background: #f8fafc;
             color: #7a1f24;
             font-size: 7px;
@@ -126,7 +117,7 @@
         }
 
         .framework td:last-child {
-            width: 81%;
+            width: 50%;
         }
 
         .framework tr,
@@ -148,6 +139,7 @@
             padding: 6px 7px;
             vertical-align: top;
             background: #fafafa;
+            text-align: center;
         }
 
         .kpi-grid tr {
@@ -170,8 +162,9 @@
             background: #7a1f24;
             color: #ffffff;
             padding: 5px 7px;
-            text-align: left;
+            text-align: center;
             font-size: 8.5px;
+            text-transform: uppercase;
         }
 
         .kpi-label {
@@ -186,9 +179,10 @@
             font-size: 11px;
             font-weight: bold;
             margin-top: 3px;
-            text-align: right;
+            text-align: center;
             white-space: nowrap;
             overflow-wrap: normal;
+            font-variant-numeric: tabular-nums;
         }
 
         .kpi-sub {
@@ -227,8 +221,9 @@
             font-size: 7px;
             font-weight: bold;
             padding: 5px 6px;
-            text-align: left;
-            vertical-align: bottom;
+            text-align: center;
+            text-transform: uppercase;
+            vertical-align: middle;
             white-space: normal;
             overflow-wrap: anywhere;
             border-right: 1px solid #a65a5f;
@@ -243,7 +238,8 @@
             background: #7a1f24;
             color: #ffffff;
             padding: 6px 7px;
-            text-align: left;
+            text-align: center;
+            text-transform: uppercase;
             font-size: 8.5px;
         }
 
@@ -252,7 +248,7 @@
             color: #6b7280;
             border: 1px solid #e5e7eb;
             padding: 4px 7px;
-            text-align: left;
+            text-align: center;
             font-size: 7px;
             font-style: italic;
         }
@@ -267,10 +263,12 @@
             border-bottom: 1px solid #e5e7eb;
             font-size: 7px;
             padding: 4px 6px;
-            vertical-align: top;
+            text-align: center;
+            vertical-align: middle;
             white-space: normal;
             overflow-wrap: anywhere;
             border-right: 1px solid #f1f5f9;
+            font-variant-numeric: tabular-nums;
         }
 
         table.data th:last-child,
@@ -310,13 +308,13 @@
 
         table.data.compact th,
         table.data.compact td {
-            font-size: 6.2px;
+            font-size: 6px;
             padding: 4px 3px;
         }
 
         .right,
         .r {
-            text-align: right;
+            text-align: center;
             white-space: nowrap;
         }
 
@@ -335,6 +333,12 @@
         <p class="brand">Silva LPG Trading</p>
         <p class="document-title">{{ $all ? 'Full Business Report' : $sections[0]['title'] . ' Report' }}</p>
         <table class="header-meta">
+            <colgroup>
+                <col style="width: 25%">
+                <col style="width: 25%">
+                <col style="width: 25%">
+                <col style="width: 25%">
+            </colgroup>
             <tr>
                 <td><strong>Report ID</strong></td>
                 <td>{{ $reportId }}</td>
@@ -377,6 +381,10 @@
         @endif
 
         <table class="framework">
+            <colgroup>
+                <col style="width: 50%">
+                <col style="width: 50%">
+            </colgroup>
             <tr>
                 <td>WHO</td><td>{{ $generatedBy }} · record creators shown below</td>
             </tr>
@@ -399,6 +407,12 @@
 
         @if(!empty($section['kpis']))
         <table class="kpi-grid">
+            <colgroup>
+                <col style="width: 25%">
+                <col style="width: 25%">
+                <col style="width: 25%">
+                <col style="width: 25%">
+            </colgroup>
             <thead>
                 <tr>
                     <th colspan="4">Summary</th>
@@ -431,6 +445,11 @@
         @foreach($section['tables'] as $table)
         @if(empty($table['rows']))
         <table class="data {{ count($table['columns']) > 6 ? 'compact' : '' }}">
+            <colgroup>
+                @for($columnIndex = 0; $columnIndex < count($table['columns']); $columnIndex++)
+                <col style="width: {{ number_format(100 / count($table['columns']), 4, '.', '') }}%">
+                @endfor
+            </colgroup>
             <thead>
                 <tr><th class="table-title" colspan="{{ count($table['columns']) }}">{{ $table['title'] }}</th></tr>
                 @if(!empty($table['note']))<tr><th class="table-description" colspan="{{ count($table['columns']) }}">{{ $table['note'] }}</th></tr>@endif
@@ -441,30 +460,11 @@
         </table>
         @else
         <table class="data {{ count($table['columns']) > 6 ? 'compact' : '' }}">
-            @if($table['title'] === 'Stock movement by reason')
-            <colgroup>
-                <col style="width: 50%">
-                <col style="width: 25%">
-                <col style="width: 25%">
-            </colgroup>
-            @elseif(count($table['columns']) === 2)
-            <colgroup>
-                <col style="width: 60%">
-                <col style="width: 40%">
-            </colgroup>
-            @elseif(count($table['columns']) === 3)
-            <colgroup>
-                <col style="width: 46%">
-                <col style="width: 27%">
-                <col style="width: 27%">
-            </colgroup>
-            @else
             <colgroup>
                 @foreach($table['columns'] as $column)
                 <col style="width: {{ number_format(100 / count($table['columns']), 4, '.', '') }}%">
                 @endforeach
             </colgroup>
-            @endif
             <thead>
                 <tr>
                     <th class="table-title" colspan="{{ count($table['columns']) }}">{{ $table['title'] }}</th>

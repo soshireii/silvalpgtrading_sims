@@ -171,3 +171,39 @@ input.is-submitting {
         max-width: none;
     }
 }
+
+/* Shared on-screen table layout for every module. */
+table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+table th,
+table td {
+    text-align: center !important;
+    vertical-align: middle !important;
+    padding: 8px 12px !important;
+    white-space: normal;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+table th {
+    background: #f3f4f6;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-bottom: 1px solid #d1d5db;
+}
+
+table td {
+    font-variant-numeric: tabular-nums;
+}
+
+table tfoot td,
+table tr[data-total-row="true"] td,
+table tr[data-total-row] td {
+    font-weight: 700;
+    background: #f3f4f6;
+}
