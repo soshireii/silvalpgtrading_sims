@@ -92,6 +92,12 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->name('ad
     Route::put('/suppliers/{supplier}', [AdminSupplier::class, 'update'])->name('suppliers.update');
     Route::delete('/suppliers/{supplier}', [AdminSupplier::class, 'destroy'])->name('suppliers.destroy');
 
+    Route::post('/purchase-orders/{purchaseOrder}/approve', [PurchaseOrderController::class, 'approve'])->name('purchase-orders.approve');
+    Route::post('/purchase-orders/{purchaseOrder}/reject', [PurchaseOrderController::class, 'reject'])->name('purchase-orders.reject');
+    Route::post('/purchase-orders/{purchaseOrder}/mark-ordered', [PurchaseOrderController::class, 'markOrdered'])->name('purchase-orders.mark-ordered');
+    Route::post('/purchase-orders/{purchaseOrder}/close-short', [PurchaseOrderController::class, 'closeShort'])->name('purchase-orders.close-short');
+    Route::post('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel');
+
     // Delivery staff are non-permanent and not created via public registration —
     // the Owner is the only one who can create, edit, or remove their accounts.
     Route::get('/delivery-staff', [AdminDeliveryStaff::class, 'index'])->name('delivery-staff.index');
@@ -132,7 +138,7 @@ Route::middleware(['auth', 'verified', 'role:admin,cashier'])->group(function ()
     Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store');
     Route::get('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show'])->name('purchase-orders.show');
     Route::post('/purchase-orders/{purchaseOrder}/receive', [PurchaseOrderController::class, 'receive'])->name('purchase-orders.receive');
-    Route::post('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel');
+    Route::post('/purchase-orders/{purchaseOrder}/submit', [PurchaseOrderController::class, 'submit'])->name('purchase-orders.submit');
 });
 
 Route::middleware(['auth', 'verified', 'role:delivery'])->prefix('delivery')->name('delivery.')->group(function () {

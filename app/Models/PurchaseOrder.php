@@ -10,6 +10,18 @@ class PurchaseOrder extends Model
 {
     use HasFactory;
 
+    public const STATUSES = [
+        'draft',
+        'pending_approval',
+        'approved',
+        'ordered',
+        'partially_received',
+        'received',
+        'rejected',
+        'cancelled',
+        'closed_short',
+    ];
+
     protected $fillable = [
         'po_number',
         'supplier_id',
@@ -20,6 +32,15 @@ class PurchaseOrder extends Model
         'received_by',
         'received_at',
         'notes',
+        'requested_by',
+        'submitted_at',
+        'approved_by',
+        'approved_at',
+        'rejected_reason',
+        'ordered_at',
+        'payment_terms',
+        'closed_at',
+        'closed_reason',
     ];
 
     protected function casts(): array
@@ -28,6 +49,10 @@ class PurchaseOrder extends Model
             'order_date' => 'date',
             'expected_date' => 'date',
             'received_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'approved_at' => 'datetime',
+            'ordered_at' => 'datetime',
+            'closed_at' => 'datetime',
         ];
     }
 
@@ -51,6 +76,26 @@ class PurchaseOrder extends Model
         return $this->belongsTo(User::class, 'received_by');
     }
 
+    public function requestedBy()
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    public function approvedBy()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function goodsReceipts()
+    {
+        return $this->hasMany(GoodsReceipt::class);
+    }
+
+    public function events()
+    {
+        return $this->hasMany(PurchaseOrderEvent::class)->latest('created_at');
+    }
+
     public function stockMovements()
     {
         return $this->hasMany(StockMovement::class);
@@ -58,14 +103,21 @@ class PurchaseOrder extends Model
 
     public function expense()
     {
-        return $this->hasOne(Expense::class);
+        return $this->hasMany(Expense::class);
+    }
+
+    public function expenses()
+    {
+        return $this->hasMany(Expense::class);
     }
 
     /** What this order costs: ordered quantities while open, what actually arrived once received. */
     public function getTotalCostAttribute(): string
     {
         $total = $this->items->sum(function (PurchaseOrderItem $item) {
-            $qty = $this->status === 'received' ? (int) $item->quantity_received : $item->quantity_ordered;
+            $qty = in_array($this->status, ['received', 'partially_received', 'closed_short'], true)
+                ? $item->accepted_quantity
+                : $item->quantity_ordered;
 
             return $qty * (float) $item->unit_cost;
         });
@@ -76,9 +128,15 @@ class PurchaseOrder extends Model
     public function getStatusLabelAttribute(): string
     {
         return match ($this->status) {
-            'ordered' => 'Waiting for delivery',
-            'received' => 'Received',
+            'draft' => 'Draft',
+            'pending_approval' => 'Waiting for approval',
+            'approved' => 'Approved',
+            'ordered' => 'Ordered / sent to supplier',
+            'partially_received' => 'Partially received',
+            'received' => 'Received / closed',
+            'rejected' => 'Rejected',
             'cancelled' => 'Cancelled',
+            'closed_short' => 'Closed short',
             default => ucfirst($this->status),
         };
     }
@@ -87,8 +145,9 @@ class PurchaseOrder extends Model
     {
         return match ($this->status) {
             'received' => 'green',
-            'ordered' => 'yellow',
+            'ordered', 'approved', 'partially_received', 'pending_approval' => 'yellow',
             'cancelled' => 'red',
+            'rejected', 'closed_short' => 'yellow',
             default => 'gray',
         };
     }
@@ -96,6 +155,6 @@ class PurchaseOrder extends Model
     /** Ordered but past its expected delivery date. */
     public function getIsOverdueAttribute(): bool
     {
-        return $this->status === 'ordered' && $this->expected_date?->lt(today());
+        return in_array($this->status, ['ordered', 'partially_received'], true) && $this->expected_date?->lt(today());
     }
 }

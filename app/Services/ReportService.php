@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -32,6 +33,7 @@ class ReportService
         'payments'  => 'Payments',
         'delivery'  => 'Pick-up & delivery',
         'expenses'  => 'Expenses',
+        'procurement' => 'Procurement',
         'inventory' => 'Inventory',
         'customers' => 'Customers & peak times',
     ];
@@ -201,6 +203,37 @@ class ReportService
             ->select('product_id', 'quantity_change', 'reason', 'created_at')
             ->get()->map(fn($r) => (array) $r)->all();
 
+        $purchaseOrders = DB::table('purchase_orders')
+            ->leftJoin('suppliers', 'suppliers.id', '=', 'purchase_orders.supplier_id')
+            ->whereDate('purchase_orders.order_date', '>=', $from)
+            ->whereDate('purchase_orders.order_date', '<=', $to)
+            ->select(
+                'purchase_orders.id',
+                'purchase_orders.po_number',
+                'purchase_orders.status',
+                'purchase_orders.order_date',
+                'purchase_orders.expected_date',
+                'suppliers.name as supplier_name'
+            )
+            ->orderBy('purchase_orders.order_date')
+            ->get()->map(fn($r) => (array) $r)->all();
+
+        $purchaseOrderItems = DB::table('purchase_order_items')
+            ->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
+            ->leftJoin('products', 'products.id', '=', 'purchase_order_items.product_id')
+            ->whereDate('purchase_orders.order_date', '>=', $from)
+            ->whereDate('purchase_orders.order_date', '<=', $to)
+            ->select(
+                'purchase_order_items.purchase_order_id',
+                'purchase_order_items.quantity_ordered',
+                'purchase_order_items.quantity_received',
+                'purchase_order_items.quantity_accepted',
+                'purchase_order_items.quantity_rejected',
+                'purchase_order_items.unit_cost',
+                'products.name as product_name'
+            )
+            ->get()->map(fn($r) => (array) $r)->all();
+
         $previousOrders = DB::table('orders')
             ->selectRaw('COUNT(*) as c, COALESCE(SUM(' . Order::GRAND_TOTAL_SQL . '), 0) as t')
             ->selectRaw("COALESCE(SUM(CASE WHEN payment_status = 'paid_in_full' THEN " . Order::GRAND_TOTAL_SQL . ' ELSE 0 END), 0) as collected')
@@ -218,6 +251,8 @@ class ReportService
             'products' => $products,
             'proofs' => $proofs,
             'movements' => $movements,
+            'purchaseOrders' => $purchaseOrders,
+            'purchaseOrderItems' => $purchaseOrderItems,
             'previous' => [
                 'orders' => (int) $previousOrders->c,
                 'sales' => (float) $previousOrders->t,
@@ -1870,6 +1905,127 @@ class ReportService
                     null,
                     'What: expense and category; Who: record creator; When: expense and creation date/time; Where: Expenses module; How: expense transaction; How much: amount.'
                 ),
+            ],
+        ];
+    }
+
+    /* =====================================================================
+     |  PROCUREMENT
+     * ===================================================================*/
+    private function buildProcurement(array $c): array
+    {
+        $orders = $c['d']['purchaseOrders'];
+        $items = $c['d']['purchaseOrderItems'];
+
+        $statusCounts = [];
+        $supplierTotals = [];
+        foreach ($orders as $order) {
+            $status = (string) ($order['status'] ?? 'draft');
+            $statusCounts[$status] = ($statusCounts[$status] ?? 0) + 1;
+            $supplier = $order['supplier_name'] ?? 'Unknown supplier';
+            $supplierTotals[$supplier] ??= ['orders' => 0, 'ordered' => 0, 'accepted' => 0, 'rejected' => 0, 'ordered_value' => 0.0, 'accepted_value' => 0.0];
+            $supplierTotals[$supplier]['orders']++;
+        }
+
+        $totalOrdered = 0;
+        $totalAccepted = 0;
+        $totalRejected = 0;
+        $orderedValue = 0.0;
+        $acceptedValue = 0.0;
+        foreach ($items as $item) {
+            $ordered = (int) ($item['quantity_ordered'] ?? 0);
+            $accepted = (int) ($item['quantity_accepted'] ?? 0);
+            $rejected = (int) ($item['quantity_rejected'] ?? 0);
+            $cost = (float) ($item['unit_cost'] ?? 0);
+            $totalOrdered += $ordered;
+            $totalAccepted += $accepted;
+            $totalRejected += $rejected;
+            $orderedValue += $ordered * $cost;
+            $acceptedValue += $accepted * $cost;
+        }
+
+        $fillRate = $totalOrdered > 0 ? ($totalAccepted / $totalOrdered) * 100 : 0.0;
+
+        $statusRows = [];
+        foreach (PurchaseOrder::STATUSES as $status) {
+            $statusRows[] = [$this->human((string) $status), $this->num((int) ($statusCounts[$status] ?? 0))];
+        }
+        $statusRows = array_values(array_filter($statusRows, fn($row) => (int) str_replace(',', '', $row[1]) > 0));
+
+        $supplierRows = [];
+        foreach ($supplierTotals as $supplier => $r) {
+            $accepted = 0;
+            $ordered = 0;
+            foreach ($items as $item) {
+                $po = array_values(array_filter($orders, fn($o) => (int) $o['id'] === (int) $item['purchase_order_id']));
+                if ($po && ($po[0]['supplier_name'] ?? '') === $supplier) {
+                    $ordered += (int) ($item['quantity_ordered'] ?? 0);
+                    $accepted += (int) ($item['quantity_accepted'] ?? 0);
+                    $r['ordered'] = $ordered;
+                    $r['accepted'] = $accepted;
+                    $r['ordered_value'] += (int) ($item['quantity_ordered'] ?? 0) * (float) ($item['unit_cost'] ?? 0);
+                    $r['accepted_value'] += (int) ($item['quantity_accepted'] ?? 0) * (float) ($item['unit_cost'] ?? 0);
+                }
+            }
+            $supplierRows[] = [
+                $supplier,
+                $this->num($r['orders']),
+                $this->num($r['ordered']),
+                $this->num($r['accepted']),
+                number_format($r['ordered'] > 0 ? ($r['accepted'] / $r['ordered']) * 100 : 0, 2) . '%',
+                $this->money($r['accepted_value']),
+            ];
+        }
+
+        $poRows = [];
+        foreach ($orders as $order) {
+            $ordered = 0;
+            $accepted = 0;
+            $rejected = 0;
+            $value = 0.0;
+            foreach ($items as $item) {
+                if ((int) $item['purchase_order_id'] !== (int) $order['id']) continue;
+                $ordered += (int) ($item['quantity_ordered'] ?? 0);
+                $accepted += (int) ($item['quantity_accepted'] ?? 0);
+                $rejected += (int) ($item['quantity_rejected'] ?? 0);
+                $value += (int) ($item['quantity_accepted'] ?? 0) * (float) ($item['unit_cost'] ?? 0);
+            }
+            $poRows[] = [
+                $order['po_number'],
+                $order['supplier_name'] ?? '—',
+                $this->human((string) $order['status']),
+                $this->num($ordered),
+                $this->num($accepted),
+                $this->num($rejected),
+                $this->money($value),
+            ];
+        }
+
+        $insights = [];
+        $insights[] = $totalOrdered > 0
+            ? 'Supplier fill rate is ' . number_format($fillRate, 2) . '%.'
+            : 'No ordered quantity was recorded in this period.';
+        if ($totalRejected > 0) {
+            $insights[] = $this->num($totalRejected) . ' unit(s) were rejected and must be claimed or returned to the supplier.';
+        }
+        if ($statusCounts['overdue'] ?? 0) {
+            $insights[] = 'Overdue purchase orders need follow-up.';
+        }
+
+        return [
+            'description' => 'Procurement status, supplier fill rates, accepted/rejected quantities, and accepted goods value for the selected period.',
+            'kpis' => [
+                $this->kpi('Purchase orders', $this->num(count($orders))),
+                $this->kpi('Ordered quantity', $this->num($totalOrdered)),
+                $this->kpi('Accepted quantity', $this->num($totalAccepted), number_format($fillRate, 2) . '% fill rate'),
+                $this->kpi('Accepted value', $this->money($acceptedValue), $this->money($orderedValue) . ' ordered value'),
+            ],
+            'insights' => $insights,
+            'charts' => [],
+            'tables' => [
+                $this->table('Purchase orders by status', ['Status', '>Count'], $statusRows),
+                $this->table('Supplier performance', ['Supplier', '>Orders', '>Ordered', '>Accepted', '>Fill rate', '>Accepted value'], $supplierRows),
+                $this->table('Purchase order detail', ['PO', 'Supplier', 'Status', '>Ordered', '>Accepted', '>Rejected', '>Accepted value'], $poRows),
             ],
         ];
     }

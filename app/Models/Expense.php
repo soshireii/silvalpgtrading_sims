@@ -9,7 +9,7 @@ class Expense extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['expense_category_id', 'amount', 'expense_date', 'note', 'purchase_order_id', 'created_by'];
+    protected $fillable = ['expense_category_id', 'amount', 'expense_date', 'note', 'purchase_order_id', 'goods_receipt_id', 'created_by'];
 
     protected function casts(): array
     {
@@ -33,6 +33,11 @@ class Expense extends Model
     public function purchaseOrder()
     {
         return $this->belongsTo(PurchaseOrder::class);
+    }
+
+    public function goodsReceipt()
+    {
+        return $this->belongsTo(GoodsReceipt::class);
     }
 
     public function creator()

@@ -14,12 +14,32 @@ class PurchaseOrderItem extends Model
         'product_id',
         'quantity_ordered',
         'quantity_received',
+        'quantity_accepted',
+        'quantity_rejected',
         'unit_cost',
     ];
 
     protected function casts(): array
     {
         return ['unit_cost' => 'decimal:2'];
+    }
+
+    public function getAcceptedQuantityAttribute(): int
+    {
+        if ((int) $this->quantity_accepted > 0) {
+            return (int) $this->quantity_accepted;
+        }
+        return (int) ($this->quantity_received ?? 0);
+    }
+
+    public function getRejectedQuantityAttribute(): int
+    {
+        return (int) ($this->quantity_rejected ?? 0);
+    }
+
+    public function getRemainingQuantityAttribute(): int
+    {
+        return max(0, (int) $this->quantity_ordered - $this->accepted_quantity);
     }
 
     public function purchaseOrder()

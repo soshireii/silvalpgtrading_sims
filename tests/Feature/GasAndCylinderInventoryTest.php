@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Models\PurchaseOrder;
 use App\Models\User;
 use App\Services\OrderService;
 use App\Services\PurchaseOrderService;
@@ -240,23 +241,27 @@ it('adds stock only when a supplier delivery is checked in, and books the cost a
     $service = app(PurchaseOrderService::class);
 
     $po = $service->create($supplier->id, [['product_id' => $product->id, 'quantity' => 10, 'unit_cost' => 1200]], $user->id);
+    $po = $service->submit($po, $user->id);
+    $po = $service->approve($po, $user->id);
+    $po = $service->markOrdered($po, $user->id);
 
     expect($po->status)->toBe('ordered')
         ->and($product->fresh()->current_stock)->toBe(10)
         ->and(Expense::count())->toBe(0);
 
     $item = $po->items->first();
-    $po = $service->receive($po, [$item->id => 8], $user->id);   // 2 short on the delivery
+    $po = $service->receive($po, [$item->id => ['delivered' => 8, 'accepted' => 8, 'rejected' => 0]], $user->id, 'DR-TEST-001');
 
-    expect($po->status)->toBe('received')
+    expect($po->status)->toBe('partially_received')
         ->and($product->fresh()->current_stock)->toBe(18)
         ->and(StockMovement::where('purchase_order_id', $po->id)->where('reason', 'supplier_delivery')->value('quantity_change'))->toBe(8)
         ->and((float) Expense::first()->amount)->toBe(9600.0)
         ->and(Expense::first()->category)->toBe('Supplier Restock')
         ->and((float) $po->total_cost)->toBe(9600.0);
 
-    expect(fn () => $service->receive($po, [$item->id => 1], $user->id))->toThrow(ValidationException::class);
-    expect($product->fresh()->current_stock)->toBe(18);
+    $po = $service->receive($po, [$item->id => ['delivered' => 2, 'accepted' => 2, 'rejected' => 0]], $user->id, 'DR-TEST-002');
+    expect($po->status)->toBe('received');
+    expect($product->fresh()->current_stock)->toBe(20);
 });
 
 it('does not add stock for a cancelled supplier order', function () {
@@ -265,11 +270,46 @@ it('does not add stock for a cancelled supplier order', function () {
     $service = app(PurchaseOrderService::class);
     $po = $service->create(inventoryTestSupplier()->id, [['product_id' => $product->id, 'quantity' => 5, 'unit_cost' => 1000]], $user->id);
 
-    $service->cancel($po);
+    $po = $service->submit($po, $user->id);
+    $po = $service->approve($po, $user->id);
+    $po = $service->markOrdered($po, $user->id);
+
+    $service->cancel($po, $user->id);
 
     expect($po->fresh()->status)->toBe('cancelled')
         ->and($product->fresh()->current_stock)->toBe(10);
-    expect(fn () => $service->receive($po->fresh(), [$po->items->first()->id => 5], $user->id))->toThrow(ValidationException::class);
+    expect(fn () => $service->receive($po->fresh(), [$po->items->first()->id => ['delivered' => 5, 'accepted' => 5, 'rejected' => 0]], $user->id, 'DR-CANCELLED'))->toThrow(ValidationException::class);
+});
+
+it('requires approval before goods receipt and supports rejected and close-short quantities', function () {
+    [$product] = createInventoryTestProduct(10);
+    $admin = inventoryTestUser('admin');
+    $cashier = inventoryTestUser('cashier');
+    $supplier = inventoryTestSupplier();
+    $service = app(PurchaseOrderService::class);
+
+    $po = $service->create($supplier->id, [['product_id' => $product->id, 'quantity' => 10, 'unit_cost' => 1000]], $cashier->id);
+    $po = $service->submit($po, $cashier->id);
+    $item = $po->items->first();
+
+    expect(fn () => $service->receive($po, [$item->id => ['delivered' => 5, 'accepted' => 5, 'rejected' => 0]], $cashier->id, 'DR-BLOCKED'))
+        ->toThrow(ValidationException::class);
+
+    $po = $service->approve($po, $admin->id);
+    $po = $service->markOrdered($po, $admin->id);
+
+    expect(fn () => $service->receive($po, [$item->id => ['delivered' => 11, 'accepted' => 11, 'rejected' => 0]], $cashier->id, 'DR-OVER'))
+        ->toThrow(ValidationException::class);
+
+    $po = $service->receive($po, [$item->id => ['delivered' => 10, 'accepted' => 8, 'rejected' => 2, 'reject_reason' => 'Damaged']], $cashier->id, 'DR-PARTIAL');
+
+    expect($po->status)->toBe('partially_received')
+        ->and($product->fresh()->current_stock)->toBe(18)
+        ->and((float) Expense::latest('id')->first()->amount)->toBe(8000.0);
+
+    $po = $service->closeShort($po, $admin->id, 'Supplier cannot deliver remaining cylinders');
+    expect($po->status)->toBe('closed_short')
+        ->and($po->closed_reason)->toBe('Supplier cannot deliver remaining cylinders');
 });
 
 it('lets the cashier order and check in stock from a supplier through the pages', function () {
@@ -283,14 +323,14 @@ it('lets the cashier order and check in stock from a supplier through the pages'
     $this->post(route('purchase-orders.store'), [
         'supplier_id' => $supplier->id,
         'items' => [['product_id' => $product->id, 'quantity' => 6, 'unit_cost' => 1100]],
-        'receive_now' => '1',
     ])->assertRedirect();
 
-    expect($product->fresh()->current_stock)->toBe(16)
-        ->and(Expense::count())->toBe(1);
+    expect($product->fresh()->current_stock)->toBe(10)
+        ->and(Expense::count())->toBe(0)
+        ->and(PurchaseOrder::latest('id')->first()->status)->toBe('draft');
 
     $this->post(route('stock.out', $product), ['quantity' => 2, 'reason' => 'damaged'])->assertRedirect();
-    expect($product->fresh()->current_stock)->toBe(14);
+    expect($product->fresh()->current_stock)->toBe(8);
 
     $this->post(route('stock.out', $product), ['quantity' => 1, 'reason' => 'sale'])->assertSessionHasErrors('reason');
 });

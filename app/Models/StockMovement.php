@@ -34,6 +34,7 @@ class StockMovement extends Model
         'stock_after',
         'order_id',
         'purchase_order_id',
+        'goods_receipt_id',
         'note',
         'created_by',
     ];
@@ -72,6 +73,11 @@ class StockMovement extends Model
     public function purchaseOrder()
     {
         return $this->belongsTo(PurchaseOrder::class);
+    }
+
+    public function goodsReceipt()
+    {
+        return $this->belongsTo(GoodsReceipt::class);
     }
 
     public function creator()

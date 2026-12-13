@@ -1,18 +1,34 @@
 <x-app-layout title="Supplier Orders" header="Supplier Orders (Stock In)">
 
     <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <form method="GET" class="flex flex-wrap gap-2">
-            <select name="status" class="rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
-                <option value="">All orders</option>
-                @foreach(['ordered' => 'Waiting for delivery', 'received' => 'Received', 'cancelled' => 'Cancelled'] as $val => $label)
-                <option value="{{ $val }}" @selected(request('status') === $val)>{{ $label }}</option>
-                @endforeach
-            </select>
-            <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg">Filter</button>
-            @if(request('status'))
-            <a href="{{ route('purchase-orders.index') }}" class="text-sm text-gray-400 hover:text-gray-600 px-2 py-2">Clear</a>
+        <div class="flex flex-wrap gap-2">
+            @php
+                $tabs = [
+                    '' => 'All',
+                    'draft' => 'Draft',
+                    'pending_approval' => 'Waiting approval',
+                    'approved' => 'Approved',
+                    'ordered' => 'Ordered',
+                    'partially_received' => 'Partially received',
+                    'received' => 'Received',
+                    'closed_short' => 'Closed short',
+                    'rejected' => 'Rejected',
+                    'cancelled' => 'Cancelled',
+                ];
+            @endphp
+            @foreach($tabs as $status => $label)
+            <a href="{{ route('purchase-orders.index', $status ? ['status' => $status] : []) }}"
+               class="rounded-lg px-3 py-2 text-xs font-medium {{ request('status') === $status ? 'bg-maroon-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50' }}">
+                {{ $label }} <span class="ml-1">{{ $status ? ($statusCounts[$status] ?? 0) : array_sum($statusCounts) }}</span>
+            </a>
+            @endforeach
+            @if(auth()->user()->isAdmin())
+            <a href="{{ route('purchase-orders.index', ['waiting_approval' => 1]) }}"
+               class="rounded-lg px-3 py-2 text-xs font-medium {{ request()->boolean('waiting_approval') ? 'bg-maroon-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50' }}">
+                Waiting for my approval <span class="ml-1">{{ $waitingApprovalCount }}</span>
+            </a>
             @endif
-        </form>
+        </div>
 
         <button type="button" x-data x-on:click="$dispatch('open-modal', 'new-stock-in')"
                 class="inline-flex items-center gap-2 bg-maroon-600 hover:bg-maroon-700 text-white text-sm font-medium px-4 py-2.5 rounded-lg shadow-sm transition">

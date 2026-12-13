@@ -34,8 +34,8 @@
 
         <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
             <div>
-                <h2 class="font-semibold text-gray-900">Stock In from Supplier</h2>
-                <p class="text-xs text-gray-500">Order gas from a supplier. Stock is added when you check the delivery in.</p>
+                <h2 class="font-semibold text-gray-900">Supplier procurement request</h2>
+                <p class="text-xs text-gray-500">Create a draft, submit for approval, then record goods receipts.</p>
             </div>
             <button type="button" x-on:click="$dispatch('close-modal', 'new-stock-in')"
                     class="text-2xl leading-none text-gray-400 hover:text-gray-600" aria-label="Close">&times;</button>
@@ -66,6 +66,11 @@
                 <div x-show="!receiveNow">
                     <label class="mb-1 block text-xs font-medium text-gray-600">Expected delivery date (optional)</label>
                     <input type="date" name="expected_date" value="{{ old('expected_date') }}" min="{{ now()->toDateString() }}"
+                           class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-gray-600">Payment terms (optional)</label>
+                    <input type="text" name="payment_terms" value="{{ old('payment_terms') }}" maxlength="255"
                            class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
                 </div>
             </div>
@@ -113,13 +118,27 @@
                 <textarea name="notes" rows="2" maxlength="500" class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">{{ old('notes') }}</textarea>
             </div>
 
+            @if(auth()->user()->isAdmin())
+            <div x-show="receiveNow" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-gray-600">Supplier delivery receipt no. <span class="text-status-danger">*</span></label>
+                    <input type="text" name="supplier_delivery_receipt_no" value="{{ old('supplier_delivery_receipt_no') }}" x-bind:required="receiveNow" maxlength="255"
+                           class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-gray-600">Supplier invoice no.</label>
+                    <input type="text" name="supplier_invoice_no" value="{{ old('supplier_invoice_no') }}" maxlength="255"
+                           class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
+                </div>
+            </div>
             <label class="flex items-start gap-3 rounded-lg border border-gray-200 px-4 py-3 text-sm">
                 <input type="checkbox" name="receive_now" value="1" x-model="receiveNow" class="mt-0.5 rounded border-gray-300 text-maroon-600 focus:ring-maroon-500">
                 <span>
                     <span class="font-medium text-gray-900">It has already been delivered</span>
-                    <span class="block text-xs text-gray-500">Adds the gas to stock right away and records the cost as a "Supplier Restock" expense.</span>
+                    <span class="block text-xs text-gray-500">Admin-only: approves the PO and records a full goods receipt in one step.</span>
                 </span>
             </label>
+            @endif
         </div>
 
         <div class="flex justify-end gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">

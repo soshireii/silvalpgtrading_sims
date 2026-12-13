@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 class StockService
 {
     /** Put stock in (supplier delivery, opening stock, cancelled order, count correction). */
-    public function in(Product $product, int $quantity, string $reason, ?int $userId, ?string $note = null, ?int $orderId = null, ?int $purchaseOrderId = null): StockMovement
+    public function in(Product $product, int $quantity, string $reason, ?int $userId, ?string $note = null, ?int $orderId = null, ?int $purchaseOrderId = null, ?int $goodsReceiptId = null): StockMovement
     {
         $this->assertQuantity($quantity);
 
@@ -22,7 +22,7 @@ class StockService
             throw ValidationException::withMessages(['reason' => 'That reason cannot be used for stock in.']);
         }
 
-        return $this->move($product, $quantity, $reason, $userId, $note, $orderId, $purchaseOrderId);
+        return $this->move($product, $quantity, $reason, $userId, $note, $orderId, $purchaseOrderId, $goodsReceiptId);
     }
 
     /** Take stock out (sale, damaged, lost, returned to supplier, count correction). */
@@ -37,9 +37,9 @@ class StockService
         return $this->move($product, -$quantity, $reason, $userId, $note, $orderId);
     }
 
-    private function move(Product $product, int $change, string $reason, ?int $userId, ?string $note, ?int $orderId, ?int $purchaseOrderId = null): StockMovement
+    private function move(Product $product, int $change, string $reason, ?int $userId, ?string $note, ?int $orderId, ?int $purchaseOrderId = null, ?int $goodsReceiptId = null): StockMovement
     {
-        $movement = DB::transaction(function () use ($product, $change, $reason, $userId, $note, $orderId, $purchaseOrderId) {
+        $movement = DB::transaction(function () use ($product, $change, $reason, $userId, $note, $orderId, $purchaseOrderId, $goodsReceiptId) {
             // Lock the row so two people can't change the same product's stock at once.
             $product = Product::lockForUpdate()->findOrFail($product->id);
             $newStock = $product->current_stock + $change;
@@ -66,6 +66,7 @@ class StockService
                 'stock_after' => $newStock,
                 'order_id' => $orderId,
                 'purchase_order_id' => $purchaseOrderId,
+                'goods_receipt_id' => $goodsReceiptId,
                 'note' => $note,
                 'created_by' => $userId,
             ]);
