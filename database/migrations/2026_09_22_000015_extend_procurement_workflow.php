@@ -49,7 +49,7 @@ return new class extends Migration
             $table->id();
             $table->string('receipt_number')->unique();
             $table->foreignId('purchase_order_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('received_by')->constrained('users')->nullOnDelete();
+            $table->foreignId('received_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('received_at');
             $table->string('supplier_delivery_receipt_no')->nullable();
             $table->string('supplier_invoice_no')->nullable();

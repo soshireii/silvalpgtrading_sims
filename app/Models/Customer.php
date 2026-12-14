@@ -18,10 +18,7 @@ class Customer extends Model
         return trim($this->first_name . ' ' . $this->last_name);
     }
 
-    /**
-     * Match a search box value against first name, last name, "first last" or phone.
-     * (No CONCAT(): it isn't available on every database, e.g. SQLite in the tests.)
-     */
+    /** Match a search box value against first name, last name, "first last" or phone. */
     public function scopeSearch(Builder $query, string $term): Builder
     {
         $term = trim($term);

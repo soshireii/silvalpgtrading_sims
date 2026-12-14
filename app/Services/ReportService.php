@@ -2251,7 +2251,7 @@ class ReportService
 
         return [
             'description' => 'Who buys the most, how many customers come back, and which days and hours are the busiest. '
-                . 'Hours use the time each order was saved (server timezone: ' . date_default_timezone_get() . ').',
+                . 'Hours use the application timezone (' . date_default_timezone_get() . ').',
             'kpis' => [
                 $this->kpi('Customers', $this->num($unique), 'matched by phone number'),
                 $this->kpi('Repeat customers', $this->num($repeat), $this->pct($repeat, $unique) . ' ordered 2+ times', 'green'),
