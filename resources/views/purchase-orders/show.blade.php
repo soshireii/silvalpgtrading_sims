@@ -196,7 +196,7 @@
                     <button type="submit" class="w-full rounded-lg bg-maroon-600 px-4 py-2.5 text-sm font-medium text-white">Submit for approval</button>
                 </form>
                 @if(auth()->user()->isAdmin())
-                <form method="POST" action="{{ route('purchase-orders.cancel', $order) }}" data-confirm="Cancel this draft purchase request?">
+                <form method="POST" action="{{ route('admin.purchase-orders.cancel', $order) }}" data-confirm="Cancel this draft purchase request?">
                     @csrf <button type="submit" class="mt-3 w-full rounded-lg bg-status-danger-bg px-4 py-2.5 text-sm font-medium text-status-danger">Cancel</button>
                 </form>
                 @endif
@@ -205,8 +205,8 @@
 
             @if(auth()->user()->isAdmin() && $order->status === 'pending_approval')
             <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-3">
-                <form method="POST" action="{{ route('purchase-orders.approve', $order) }}" data-confirm="Approve this purchase request?"><button type="submit" class="w-full rounded-lg bg-status-success px-4 py-2.5 text-sm font-medium text-white">Approve</button>@csrf</form>
-                <form method="POST" action="{{ route('purchase-orders.reject', $order) }}" data-confirm="Reject this purchase request?">
+                <form method="POST" action="{{ route('admin.purchase-orders.approve', $order) }}" data-confirm="Approve this purchase request?"><button type="submit" class="w-full rounded-lg bg-status-success px-4 py-2.5 text-sm font-medium text-white">Approve</button>@csrf</form>
+                <form method="POST" action="{{ route('admin.purchase-orders.reject', $order) }}" data-confirm="Reject this purchase request?">
                     @csrf
                     <input type="text" name="rejected_reason" required maxlength="500" placeholder="Rejection reason" class="mb-2 w-full rounded-lg border-gray-300 text-sm">
                     <button type="submit" class="w-full rounded-lg bg-status-danger-bg px-4 py-2.5 text-sm font-medium text-status-danger">Reject</button>
@@ -216,7 +216,7 @@
 
             @if(auth()->user()->isAdmin() && $order->status === 'approved')
             <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <form method="POST" action="{{ route('purchase-orders.mark-ordered', $order) }}" data-confirm="Mark this purchase order as sent to the supplier?">
+                <form method="POST" action="{{ route('admin.purchase-orders.mark-ordered', $order) }}" data-confirm="Mark this purchase order as sent to the supplier?">
                     @csrf <button type="submit" class="w-full rounded-lg bg-maroon-600 px-4 py-2.5 text-sm font-medium text-white">Mark as ordered</button>
                 </form>
             </div>
@@ -224,7 +224,7 @@
 
             @if(auth()->user()->isAdmin() && in_array($order->status, ['ordered', 'partially_received']))
             <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <form method="POST" action="{{ route('purchase-orders.close-short', $order) }}" data-confirm="Close this PO short?">
+                <form method="POST" action="{{ route('admin.purchase-orders.close-short', $order) }}" data-confirm="Close this PO short?">
                     @csrf
                     <input type="text" name="closed_reason" required maxlength="500" placeholder="Close-short reason" class="mb-2 w-full rounded-lg border-gray-300 text-sm">
                     <button type="submit" class="w-full rounded-lg bg-status-danger-bg px-4 py-2.5 text-sm font-medium text-status-danger">Close short</button>
@@ -234,7 +234,7 @@
 
             @if(auth()->user()->isAdmin() && in_array($order->status, ['draft', 'pending_approval', 'approved', 'ordered'], true) && ! $order->goodsReceipts->isNotEmpty())
             <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <form method="POST" action="{{ route('purchase-orders.cancel', $order) }}" data-confirm="Cancel this purchase order?">
+                <form method="POST" action="{{ route('admin.purchase-orders.cancel', $order) }}" data-confirm="Cancel this purchase order?">
                     @csrf <button type="submit" class="w-full rounded-lg bg-status-danger-bg px-4 py-2.5 text-sm font-medium text-status-danger">Cancel PO</button>
                 </form>
             </div>
